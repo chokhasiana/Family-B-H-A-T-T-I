@@ -1,0 +1,73 @@
+{
+  "entities": {
+    "Kid": {
+      "title": "Kid",
+      "description": "A child in the family",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "avatar": { "type": "string" },
+        "points": { "type": "number" },
+        "color": { "type": "string" }
+      },
+      "required": ["id", "name", "avatar", "points", "color"]
+    },
+    "Family": {
+      "title": "Family",
+      "description": "A family account managed by a parent",
+      "type": "object",
+      "properties": {
+        "parentUid": { "type": "string" },
+        "parentName": { "type": "string" },
+        "kids": {
+          "type": "array",
+          "items": { "$ref": "#/entities/Kid" }
+        },
+        "pin": { "type": "string" }
+      },
+      "required": ["parentUid", "parentName", "kids"]
+    },
+    "Chore": {
+      "title": "Chore",
+      "description": "A task assigned to a kid",
+      "type": "object",
+      "properties": {
+        "familyId": { "type": "string" },
+        "title": { "type": "string" },
+        "points": { "type": "number" },
+        "assignedTo": { "type": "string" },
+        "status": { "type": "string", "enum": ["todo", "pending", "done"] },
+        "icon": { "type": "string" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["familyId", "title", "points", "assignedTo", "status", "icon", "createdAt"]
+    },
+    "Reward": {
+      "title": "Reward",
+      "description": "A prize a kid can redeem with points",
+      "type": "object",
+      "properties": {
+        "familyId": { "type": "string" },
+        "title": { "type": "string" },
+        "cost": { "type": "number" },
+        "icon": { "type": "string" }
+      },
+      "required": ["familyId", "title", "cost", "icon"]
+    }
+  },
+  "firestore": {
+    "/families/{familyId}": {
+      "schema": { "$ref": "#/entities/Family" },
+      "description": "Stores family profile and kids list. Document ID is the parent's UID."
+    },
+    "/chores/{choreId}": {
+      "schema": { "$ref": "#/entities/Chore" },
+      "description": "Stores all chores for all families."
+    },
+    "/rewards/{rewardId}": {
+      "schema": { "$ref": "#/entities/Reward" },
+      "description": "Stores all rewards for all families."
+    }
+  }
+}

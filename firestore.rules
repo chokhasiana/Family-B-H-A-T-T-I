@@ -1,0 +1,88 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(familyId) {
+      return isAuthenticated() && request.auth.uid == familyId;
+    }
+
+    function hasOnlyAllowedFields(allowedFields) {
+      return request.resource.data.keys().hasOnly(allowedFields);
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidNumber(val, min, max) {
+      return val is number && val >= min && val <= max;
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+    
+    function isValidKidsArray(kids) {
+      return kids is list && kids.size() <= 6;
+    }
+
+    function isValidFamily(data) {
+      return hasOnlyAllowedFields(['parentUid', 'parentName', 'kids', 'pin']) &&
+             data.parentUid == request.auth.uid &&
+             isValidString(data.parentName, 1, 50) &&
+             isValidKidsArray(data.kids) &&
+             (!('pin' in data) || isValidString(data.pin, 4, 10));
+    }
+
+    function isValidChore(data) {
+      return hasOnlyAllowedFields(['familyId', 'title', 'points', 'assignedTo', 'status', 'icon', 'createdAt']) &&
+             data.familyId == request.auth.uid &&
+             isValidString(data.title, 1, 100) &&
+             isValidNumber(data.points, 0, 10000) &&
+             isValidString(data.assignedTo, 0, 50) &&
+             data.status in ['todo', 'pending', 'done'] &&
+             isValidString(data.icon, 0, 10) &&
+             data.createdAt is number;
+    }
+
+    function isValidReward(data) {
+      return hasOnlyAllowedFields(['familyId', 'title', 'cost', 'icon']) &&
+             data.familyId == request.auth.uid &&
+             isValidString(data.title, 1, 100) &&
+             isValidNumber(data.cost, 0, 10000) &&
+             isValidString(data.icon, 0, 10);
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /families/{familyId} {
+      allow read: if isOwner(familyId);
+      allow create: if isOwner(familyId) && isValidFamily(request.resource.data);
+      allow update: if isOwner(familyId) && isValidFamily(request.resource.data) && request.resource.data.parentUid == resource.data.parentUid;
+      allow delete: if false;
+    }
+
+    match /chores/{choreId} {
+      allow read: if isAuthenticated() && resource.data.familyId == request.auth.uid;
+      allow create: if isAuthenticated() && isValidChore(request.resource.data);
+      allow update: if isAuthenticated() && resource.data.familyId == request.auth.uid && isValidChore(request.resource.data) && request.resource.data.familyId == resource.data.familyId;
+      allow delete: if isAuthenticated() && resource.data.familyId == request.auth.uid;
+    }
+
+    match /rewards/{rewardId} {
+      allow read: if isAuthenticated() && resource.data.familyId == request.auth.uid;
+      allow create: if isAuthenticated() && isValidReward(request.resource.data);
+      allow update: if isAuthenticated() && resource.data.familyId == request.auth.uid && isValidReward(request.resource.data) && request.resource.data.familyId == resource.data.familyId;
+      allow delete: if isAuthenticated() && resource.data.familyId == request.auth.uid;
+    }
+  }
+}
